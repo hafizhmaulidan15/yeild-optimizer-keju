@@ -20,8 +20,6 @@ export interface Batch {
   pcsCount?: number;
   weightPerPcs?: number;
   notes?: string;
-  
-  // Computations
   yieldPredictKg: number;
   rendemenPredictPct: number;
   yieldRealKg?: number;
@@ -29,136 +27,100 @@ export interface Batch {
   diffKg?: number;
 }
 
-interface AppState {
-  batches: Batch[];
-  addBatch: (batch: Omit<Batch, 'id' | 'batchNumber' | 'yieldPredictKg' | 'rendemenPredictPct'>) => void;
-  updateBatch: (id: string, updates: Partial<Batch>) => void;
+const API = {
+  async list(params?: string) { const r = await fetch(`/api/batches${params || ''}`); const d = await r.json(); return d.batches; },
+  async create(data: any) { const r = await fetch('/api/batches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); const d = await r.json(); return d.batch; },
+  async update(id: string, data: any) { const r = await fetch(`/api/batches/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); const d = await r.json(); return d.batch; },
+};
+
+function mapRow(row: any): Batch {
+  const rendPred = Number((row.total_solids_pct * 0.65).toFixed(2));
+  const yieldPred = Number(((row.milk_volume_L * rendPred) / 100).toFixed(2));
+  return {
+    id: row.id,
+    batchNumber: row.batch_number,
+    date: row.production_date,
+    cheeseType: row.cheese_type as CheeseType,
+    volumeL: row.milk_volume_L,
+    tsPct: row.total_solids_pct,
+    fatPct: row.fat_pct ?? undefined,
+    proteinPct: row.protein_pct ?? undefined,
+    tempC: row.coagulation_temp_C ?? undefined,
+    timeMin: row.coagulation_time_min ?? undefined,
+    pH: row.curd_cut_pH ?? undefined,
+    weightKg: row.cheese_weight_kg ?? undefined,
+    pcsCount: row.cheese_pcs_count ?? undefined,
+    weightPerPcs: row.cheese_weight_per_pcs ?? undefined,
+    notes: row.notes ?? undefined,
+    yieldPredictKg: row.yield_predicted_kg ?? yieldPred,
+    rendemenPredictPct: row.rendemen_pred_pct ?? rendPred,
+    yieldRealKg: row.yield_real_kg ?? undefined,
+    rendemenRealPct: row.rendemen_real_pct ?? undefined,
+    diffKg: row.yield_diff_kg ?? undefined,
+  };
 }
 
-export const useStore = create<AppState>()(persist((set) => ({
-  batches: [
-    {
-      id: 'mock-1',
-      batchNumber: 1,
-      date: '2026-06-18',
-      cheeseType: 'Mozzarella',
-      volumeL: 500,
-      tsPct: 12.5,
-      fatPct: 3.8,
-      proteinPct: 3.2,
-      weightKg: 48,
-      yieldPredictKg: 40.63,
-      rendemenPredictPct: 8.13,
-      yieldRealKg: 48,
-      rendemenRealPct: 9.6,
-      diffKg: 7.37,
-      notes: "Susu segar dari sumber baru, kualitas bagus"
-    },
-    {
-      id: 'mock-2',
-      batchNumber: 2,
-      date: '2026-06-17',
-      cheeseType: 'Cottage',
-      volumeL: 300,
-      tsPct: 11.0,
-      weightKg: 20,
-      yieldPredictKg: 21.45,
-      rendemenPredictPct: 7.15,
-      yieldRealKg: 20,
-      rendemenRealPct: 6.67,
-      diffKg: -1.45,
-    },
-    {
-      id: 'mock-3',
-      batchNumber: 3,
-      date: '2026-06-15',
-      cheeseType: 'Cheddar',
-      volumeL: 800,
-      tsPct: 13.2,
-      fatPct: 4.1,
-      weightKg: 82,
-      yieldPredictKg: 68.64,
-      rendemenPredictPct: 8.58,
-      yieldRealKg: 82,
-      rendemenRealPct: 10.25,
-      diffKg: 13.36,
-    },
-    {
-      id: 'mock-4',
-      batchNumber: 4,
-      date: '2026-06-12',
-      cheeseType: 'Mozzarella',
-      volumeL: 450,
-      tsPct: 11.8,
-      weightKg: 35,
-      yieldPredictKg: 34.52,
-      rendemenPredictPct: 7.67,
-      yieldRealKg: 35,
-      rendemenRealPct: 7.78,
-      diffKg: 0.48,
-    },
-    {
-      id: 'mock-5',
-      batchNumber: 5,
-      date: '2026-06-10',
-      cheeseType: 'Cottage',
-      volumeL: 250,
-      tsPct: 10.5,
-      weightKg: 16,
-      yieldPredictKg: 17.06,
-      rendemenPredictPct: 6.83,
-      yieldRealKg: 16,
-      rendemenRealPct: 6.4,
-      diffKg: -1.06,
-    },
-  ],
-  addBatch: (batch) => set((state) => {
-    const calcP = calculatePredict(batch.tsPct, batch.volumeL);
-    
-    let yieldRealKg, rendemenRealPct, diffKg;
-    if (batch.weightKg) {
-      const calcR = calculateReal(batch.weightKg, batch.volumeL);
-      const calcD = calculateDiff(batch.weightKg, calcP.yieldPredict);
-      yieldRealKg = batch.weightKg;
-      rendemenRealPct = calcR.rendemenReal;
-      diffKg = calcD.diffKg;
+interface AppState {
+  batches: Batch[];
+  loading: boolean;
+  fetchBatches: () => Promise<void>;
+  addBatch: (data: any) => Promise<void>;
+  updateBatch: (id: string, data: any) => Promise<void>;
+}
+
+export const useStore = create<AppState>()(persist((set, get) => ({
+  batches: [],
+  loading: false,
+
+  fetchBatches: async () => {
+    set({ loading: true });
+    try {
+      const rows = await API.list();
+      set({ batches: rows.map(mapRow), loading: false });
+    } catch {
+      set({ loading: false });
     }
-    
-    const newBatch: Batch = {
-      ...batch,
-      id: crypto.randomUUID(),
-      batchNumber: state.batches.length > 0 ? Math.max(...state.batches.map(b => b.batchNumber)) + 1 : 1,
-      yieldPredictKg: calcP.yieldPredict,
-      rendemenPredictPct: calcP.rendemenPredict,
-      yieldRealKg,
-      rendemenRealPct,
-      diffKg,
+  },
+
+  addBatch: async (data) => {
+    const payload: any = {
+      production_date: data.date,
+      cheese_type: data.cheeseType,
+      milk_volume_L: data.volumeL,
+      total_solids_pct: data.tsPct,
+      fat_pct: data.fatPct ?? null,
+      protein_pct: data.proteinPct ?? null,
+      coagulation_temp_C: data.tempC ?? null,
+      coagulation_time_min: data.timeMin ?? null,
+      curd_cut_pH: data.pH ?? null,
+      cheese_weight_kg: data.weightKg ?? null,
+      cheese_pcs_count: data.pcsCount ?? null,
+      cheese_weight_per_pcs: data.weightPerPcs ?? null,
+      notes: data.notes ?? null,
     };
-    return { batches: [newBatch, ...state.batches] };
-  }),
-  updateBatch: (id, updates) => set((state) => {
-    return {
-      batches: state.batches.map(b => {
-        if (b.id !== id) return b;
-        const updated = { ...b, ...updates };
-        
-        // Recalculate
-        const calcP = calculatePredict(updated.tsPct, updated.volumeL);
-        updated.yieldPredictKg = calcP.yieldPredict;
-        updated.rendemenPredictPct = calcP.rendemenPredict;
-        
-        if (updated.weightKg) {
-          const calcR = calculateReal(updated.weightKg, updated.volumeL);
-          const calcD = calculateDiff(updated.weightKg, calcP.yieldPredict);
-          updated.yieldRealKg = updated.weightKg;
-          updated.rendemenRealPct = calcR.rendemenReal;
-          updated.diffKg = calcD.diffKg;
-        }
-        
-        return updated;
-      })
-    };
-  })
+    await API.create(payload);
+    await get().fetchBatches();
+  },
+
+  updateBatch: async (id, data) => {
+    const payload: any = {};
+    if (data.date !== undefined) payload.production_date = data.date;
+    if (data.cheeseType !== undefined) payload.cheese_type = data.cheeseType;
+    if (data.volumeL !== undefined) payload.milk_volume_L = data.volumeL;
+    if (data.tsPct !== undefined) payload.total_solids_pct = data.tsPct;
+    if (data.fatPct !== undefined) payload.fat_pct = data.fatPct ?? null;
+    if (data.proteinPct !== undefined) payload.protein_pct = data.proteinPct ?? null;
+    if (data.tempC !== undefined) payload.coagulation_temp_C = data.tempC ?? null;
+    if (data.timeMin !== undefined) payload.coagulation_time_min = data.timeMin ?? null;
+    if (data.pH !== undefined) payload.curd_cut_pH = data.pH ?? null;
+    if (data.weightKg !== undefined) payload.cheese_weight_kg = data.weightKg ?? null;
+    if (data.pcsCount !== undefined) payload.cheese_pcs_count = data.pcsCount ?? null;
+    if (data.weightPerPcs !== undefined) payload.cheese_weight_per_pcs = data.weightPerPcs ?? null;
+    if (data.notes !== undefined) payload.notes = data.notes ?? null;
+    await API.update(id, payload);
+    await get().fetchBatches();
+  },
 }), {
-  name: 'yield-optimizer-storage'
+  name: 'yield-optimizer-storage',
+  partialize: (state) => ({ batches: state.batches }),
 }));

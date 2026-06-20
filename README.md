@@ -1,20 +1,32 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+---
+title: Yield Optimizer Keju
+emoji: 🧀
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+pinned: false
+app_port: 7860
+---
 
-# Run and deploy your AI Studio app
+# Yield Optimizer Keju
 
-This contains everything you need to run your app locally.
+Aplikasi prediksi dan optimisasi yield produksi keju.
 
-View your app in AI Studio: https://ai.studio/apps/228209ed-8d07-46f2-8e96-e76d35234821
+## Tech Stack
+- Next.js 15 (App Router)
+- Tailwind CSS v4
+- SQLite (better-sqlite3)
+- Recharts
+- Zustand
 
-## Run Locally
+## Local Development
+```bash
+npm install
+npm run dev
+```
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Fitur
+- 📊 Dashboard with charts (yield trend, rendemen per jenis, real vs prediksi)
+- ➕ Input batch produksi
+- 🔮 Kalkulator prediksi yield
+- 📋 Riwayat batch dengan filter & export CSV

@@ -1,6 +1,6 @@
 # PRD — Project B: Yield Optimizer Keju
-**Version:** 1.0.0  
-**Status:** Draft  
+**Version:** 1.1.0  
+**Status:** Implemented (v1)  
 **Tanggal:** Juni 2026  
 **Author:** Tim Produk
 
@@ -354,7 +354,7 @@ Setelah ≥ 15 batch tersimpan dengan data lengkap, backend secara otomatis:
 
 ## 9. Arsitektur Teknis
 
-### 9.1 Diagram Arsitektur
+### 9.1 Diagram Arsitektur (Implemented)
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -362,28 +362,27 @@ Setelah ≥ 15 batch tersimpan dengan data lengkap, backend secara otomatis:
 └─────────────────────┬───────────────────────────────────┘
                       │ HTTPS
 ┌─────────────────────▼───────────────────────────────────┐
-│          Next.js Frontend (Vercel)                      │
+│              Next.js App (HF Spaces / Docker)           │
+│                                                         │
 │  ┌──────────┐ ┌───────────┐ ┌──────────┐ ┌──────────┐  │
 │  │ /input   │ │/dashboard │ │/prediksi │ │/riwayat  │  │
 │  └──────────┘ └───────────┘ └──────────┘ └──────────┘  │
-│  React Query (caching) + Zustand (state)                │
-└─────────────────────┬───────────────────────────────────┘
-                      │ REST API / HTTPS
-┌─────────────────────▼───────────────────────────────────┐
-│              FastAPI Backend (Railway / Fly.io)         │
 │                                                         │
-│  POST /api/batches          → Simpan batch baru         │
-│  GET  /api/batches          → List semua batch          │
-│  GET  /api/batches/:id      → Detail batch              │
-│  PATCH /api/batches/:id     → Update batch (berat real) │
-│  GET  /api/dashboard        → Aggregasi statistik       │
-│  POST /api/predict          → Hitung yield prediksi     │
-│  GET  /api/export/csv       → Export CSV                │
-└─────────────────────┬───────────────────────────────────┘
-                      │
-┌─────────────────────▼───────────────────────────────────┐
-│                PostgreSQL (Supabase)                    │
-│         Table: batches   │   Table: ml_models           │
+│  Next.js API Routes (backend built-in):                 │
+│  ┌─────────────────────────────────────────────────┐    │
+│  │ POST /api/batches    GET /api/batches           │    │
+│  │ GET/PATCH /api/batches/:id                      │    │
+│  │ GET /api/dashboard   POST /api/predict          │    │
+│  │ GET /api/export                                 │    │
+│  └─────────────────────────────────────────────────┘    │
+│                                                         │
+│  State: Zustand (client cache) + localStorage (persist) │
+└─────────────────────────┬───────────────────────────────┘
+                          │
+┌─────────────────────────▼───────────────────────────────┐
+│              SQLite (better-sqlite3)                    │
+│  File: data/yield.db                                    │
+│  Tables: batches, ml_models                             │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -822,62 +821,59 @@ Rendemen Rendah:  bg-red-100, text-red-700, "↓ Rendah"
 
 | Layer | Teknologi | Alasan |
 |-------|-----------|--------|
-| Frontend Framework | Next.js 14 (App Router) | SSR, routing mudah, Vercel-native |
-| UI Components | Tailwind CSS + shadcn/ui | Cepat, konsisten, mobile-friendly |
-| State Management | Zustand | Ringan, cukup untuk scope ini |
-| Data Fetching | TanStack Query (React Query) | Caching, refetch, loading state otomatis |
+| Framework | Next.js 15 (App Router) | SSR, API routes built-in, no separate backend |
+| UI | Tailwind CSS v4 | Utility-first, dark theme kustom |
+| State | Zustand + persist middleware | Client cache + localStorage fallback |
 | Charts | Recharts | Ringan, composable, React-native |
-| Form | React Hook Form + Zod | Validasi kuat, performa baik |
-| Backend Framework | FastAPI (Python) | Cepat, mudah integrasi scikit-learn nanti |
-| Database | PostgreSQL via Supabase | Managed, gratis tier cukup untuk awal |
-| ORM | SQLAlchemy + Alembic | Migrasi terstruktur |
-| ML (Fase 2) | scikit-learn (LinearRegression) | Sederhana, cukup untuk regresi linear |
-| Auth | Supabase Auth (email + password) | Sudah termasuk di Supabase |
-| Deploy Frontend | Vercel | Free tier, preview deployment |
-| Deploy Backend | Railway | Mudah deploy FastAPI, $5/bulan |
-| File Export | pandas (backend CSV) | Standar Python, sudah tersedia |
+| Form | Native React state + custom validation | Sederhana, tanpa dependency berat |
+| Database | SQLite (better-sqlite3) | Zero config, file-based, no external service |
+| API | Next.js Route Handlers | Backend langsung di frontend, zero infra |
+| Deploy | Hugging Face Spaces (Docker) | Free tier, auto HTTPS, Docker support |
+| Auth | None (v1) | Akses internal, ditambahkan di v2 jika perlu |
 
 ---
 
 ## 12. Implementasi & Timeline
 
-### Total Estimasi: 7 Hari Kerja
+### Status: ✅ Done (v1.1.0)
 
-| Tahap | Durasi | Deliverable | Dependencies |
-|-------|--------|-------------|--------------|
-| **Tahap 1:** Setup & Infrastruktur | Hari 1 | Repo, DB schema, Supabase connected, deploy skeleton | — |
-| **Tahap 2:** Backend Core | Hari 2 | API: /batches CRUD + /predict endpoint | Tahap 1 |
-| **Tahap 3:** Form Input & Prediksi | Hari 3 | Halaman Input + Halaman Prediksi functional | Tahap 2 |
-| **Tahap 4:** Dashboard | Hari 4 | 3 chart + statistik + filter period | Tahap 2 |
-| **Tahap 5:** Riwayat & Export | Hari 5 | Tabel riwayat + filter + export CSV | Tahap 2 |
-| **Tahap 6:** Polish & Testing | Hari 6 | Mobile testing, edge cases, error states | Tahap 3-5 |
-| **Tahap 7:** Deploy & Handover | Hari 7 | Production deploy, user guide 1 halaman | Tahap 6 |
+Seluruh fitur v1 sudah diimplementasikan dalam satu Next.js monolit:
 
-### Detail Tahap 1 — Setup
+| Fitur | Status |
+|-------|--------|
+| Halaman Input Batch (lengkap semua field PRD) | ✅ |
+| Halaman Dashboard (4 stat card + 3 chart + best/worst batch) | ✅ |
+| Halaman Prediksi (form + confidence range + rekomendasi) | ✅ |
+| Halaman Riwayat (card list + filter + date range + export CSV) | ✅ |
+| Database SQLite (persistent di server) | ✅ |
+| API Routes (CRUD batches, predict, dashboard, export) | ✅ |
+| Zustand persist (localStorage fallback) | ✅ |
+| Empty states + validasi form + error handling | ✅ |
+| Docker deployment (HF Spaces) | ✅ |
+| Dark theme (mobile-first, responsive) | ✅ |
+| Seed data (5 dummy batch untuk testing) | ✅ |
 
+### Cara Menjalankan
+
+```bash
+# Development
+npm install
+npm run dev
+
+# Production build
+npm run build
+npm start
+
+# Docker build
+docker build -t yield-optimizer .
+docker run -p 7860:7860 yield-optimizer
 ```
-□ Buat repository GitHub (monorepo: /frontend + /backend)
-□ Init Next.js 14 project + Tailwind + shadcn/ui
-□ Init FastAPI project + SQLAlchemy
-□ Setup Supabase project (PostgreSQL + Auth)
-□ Jalankan migrasi: buat tabel batches
-□ Deploy frontend ke Vercel (skeleton)
-□ Deploy backend ke Railway (health check endpoint)
-□ Connect frontend ↔ backend (CORS, env vars)
-```
 
-### Detail Tahap 2 — Backend Core
+### Deploy ke Hugging Face Spaces
 
-```
-□ POST /api/batches — simpan batch baru
-□ GET  /api/batches — list dengan pagination & filter
-□ GET  /api/batches/:id — detail batch
-□ PATCH /api/batches/:id — update berat real
-□ POST /api/predict — kalkulasi prediksi (rumus empiris)
-□ GET  /api/dashboard — aggregasi statistik
-□ GET  /api/export/csv — generate dan return file
-□ Unit test untuk rumus kalkulasi
-```
+1. Buat Space baru → pilih **Docker**
+2. Push repo ini ke HF Space
+3. App akan listen di port 7860 (sesuai Dockerfile)
 
 ---
 
@@ -944,3 +940,4 @@ Template sederhana untuk WhatsApp / kertas:
 
 **Changelog:**
 - v1.0.0 (Jun 2026): Initial PRD — Yield Optimizer Keju
+- v1.1.0 (Jun 2026): Implementasi lengkap — Next.js API routes + SQLite instead of FastAPI/PostgreSQL. Dark theme. Docker deployment. All UI complete.

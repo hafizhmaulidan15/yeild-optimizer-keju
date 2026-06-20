@@ -1,6 +1,7 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Navigation } from '@/components/Navigation';
+import { DataInitializer } from '@/components/DataInitializer';
 
 export const metadata: Metadata = {
   title: 'Yield Optimizer Keju',
@@ -11,6 +12,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="en" className="h-full">
       <body className="bg-[#0A0A0B] text-slate-300 font-sans h-full flex overflow-hidden" suppressHydrationWarning>
+        <DataInitializer />
         <div className="flex h-full w-full overflow-hidden">
           <Navigation />
           <main className="flex-1 flex flex-col bg-[#0A0A0B] min-h-0">
