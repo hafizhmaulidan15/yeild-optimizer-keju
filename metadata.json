@@ -1,0 +1,6 @@
+{
+  "name": "Yield Optimizer Keju",
+  "description": "Aplikasi prediksi dan laporan otomatis rendemen produksi keju untuk memantau performa dan optimisasi yield.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
